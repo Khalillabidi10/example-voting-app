@@ -1,1 +1,11 @@
 node_modules/
+npm-debug.log*
+.env
+.git/
+.gitignore
+.vscode/
+.idea/
+coverage/
+.nyc_output/
+tests/
+.DS_Store

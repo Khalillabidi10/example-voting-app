@@ -4,3 +4,11 @@ bin/
 obj/
 .vs/
 node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Database backups
+backups/

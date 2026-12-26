@@ -1,0 +1,116 @@
+services:
+  vote:
+    image: vote:1.0.0
+    restart: unless-stopped
+    read_only: true
+    environment:
+      OPTION_A: ${OPTION_A}
+      OPTION_B: ${OPTION_B}
+    ports:
+      - "8080:8000"
+    networks:
+      - vote-redis
+    depends_on:
+      redis:
+        condition: service_healthy
+    tmpfs:
+      - /tmp
+      - /home/app:uid=10001,gid=10001,mode=0700
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    networks:
+      - vote-redis
+      - worker-redis
+    volumes:
+      - ./healthchecks:/healthchecks:ro
+    healthcheck:
+      test: ["CMD", "sh", "/healthchecks/redis.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+
+  worker:
+    image: worker:1.0.0
+    restart: unless-stopped
+    networks:
+      - worker-redis
+      - worker-db
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  db:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./healthchecks:/healthchecks:ro
+    networks:
+      - worker-db
+      - result-db
+    healthcheck:
+      test: ["CMD", "bash", "/healthchecks/postgres.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+
+  result:
+    image: result:1.0.0
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+    ports:
+      - "8081:4000"
+    networks:
+      - result-db
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+networks:
+  vote-redis:
+    driver: bridge
+  worker-redis:
+    driver: bridge
+  worker-db:
+    driver: bridge
+  result-db:
+    driver: bridge
+
+volumes:
+  postgres_data:
